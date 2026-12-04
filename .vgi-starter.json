@@ -13,5 +13,8 @@
   "optional_files": [
     ".github/workflows/nightly.yml",
     ".github/dependabot.yml"
-  ]
+  ],
+  "name": "philadelphia_fed",
+  "repo": "Query-farm/vgi-philadelphia-fed",
+  "initialized": "2026-12-04"
 }

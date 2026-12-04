@@ -1,16 +1,17 @@
-# Private graders for the public vgi.agent_test_tasks in the worker's catalog metadata.
-# `vgi-lint lint --ai` runs an agent on each prompt and grades it with check_sql.
-# See https://github.com/Query-farm/vgi-lint-check (VGI920).
 tasks:
-  - name: formal_greeting
-    reference_sql: SELECT starter.main.greet('Grace', 'formal') AS greeting
-  - name: sum_of_squares
-    reference_sql: SELECT sum(squared) AS total FROM starter.main.sequence_table(10)
-  - name: stepped_sequence
-    reference_sql: SELECT n FROM starter.main.sequence_table(4, step := 5) ORDER BY n
-  # Reads the public demo API (https://vgi-starter-api.query-farm.services/v1).
-  - name: items_per_category
-    check_sql: >-
-      SELECT count(*) = 3 AND sum(items) = 25
-      FROM (SELECT category, count(*) AS items
-            FROM starter.main.fetch_items('https://vgi-starter-api.query-farm.services/v1') GROUP BY category)
+  - name: datasets
+    reference_sql: "SELECT dataset_id, revision_policy FROM philadelphia_fed.data.datasets ORDER BY dataset_id"
+  - name: files
+    reference_sql: "SELECT file_id, title FROM philadelphia_fed.data.files('spf_ngdp') ORDER BY file_id"
+  - name: sheets
+    reference_sql: "SELECT sheet_name, row_count FROM philadelphia_fed.data.sheets('spf_ngdp', '0ada8dc15e2bad95e15b') ORDER BY sheet_name"
+  - name: columns
+    reference_sql: "SELECT column_key, source_label FROM philadelphia_fed.data.columns('spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP') ORDER BY column_number"
+  - name: records
+    reference_sql: "SELECT source_row, record_json FROM philadelphia_fed.data.records('spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP', row_limit := 5) ORDER BY source_row"
+  - name: cells
+    reference_sql: "SELECT source_row, column_number, display_text FROM philadelphia_fed.data.cells('spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP', header_row := 0, row_limit := 5) ORDER BY source_row, column_number"
+  - name: archives
+    reference_sql: "SELECT member, expanded_bytes FROM philadelphia_fed.data.archive_members('tealbook', 'ea82f2413a6b00f243d2') ORDER BY member"
+  - name: individual_forecasts
+    reference_sql: "SELECT survey_year, survey_quarter, respondent_id, value FROM philadelphia_fed.research.spf_responses('spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP', source_measure := 'NGDP2') WHERE survey_year = 2025 ORDER BY survey_year, survey_quarter, respondent_id"

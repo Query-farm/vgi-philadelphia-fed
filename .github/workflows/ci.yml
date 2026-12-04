@@ -43,11 +43,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # template-only:start
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        # template-only:end
         # macOS minutes cost 10x on private repos; add macos-latest here when you need it.
-        # fork-only: os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest]
         transport: [stdio, launch, http]
         exclude:
           - os: windows-latest
@@ -72,13 +69,15 @@ jobs:
           if [ "$RUNNER_OS" = "Windows" ]; then
             # DuckDB can't exec the sh wrappers in bin/ on Windows, so compile
             # the worker and the recipe runner into standalone executables.
-            bun build src/worker.ts --compile --outfile dist/vgi-starter-worker.exe
+            bun build src/worker.ts --compile --outfile dist/vgi-philadelphia-fed-worker.exe
             bun build examples/run.ts --compile --outfile dist/run-recipe.exe
-            WORKER="$(cygpath -m "$PWD/dist/vgi-starter-worker.exe")"
+            bun build examples/starter_samples/worker.ts --compile --outfile dist/starter-samples.exe
+            export SAMPLE_WORKER="$(cygpath -m "$PWD/dist/starter-samples.exe")"
+            WORKER="$(cygpath -m "$PWD/dist/vgi-philadelphia-fed-worker.exe")"
             RECIPES_WORKER="$(cygpath -m "$PWD/dist/run-recipe.exe")"
             HAYBARN_UNITTEST="$PWD/.tools/Scripts/haybarn-unittest.exe"
           else
-            WORKER="$PWD/bin/vgi-starter-worker"
+            WORKER="$PWD/bin/vgi-philadelphia-fed-worker"
             RECIPES_WORKER="$PWD/bin/run-recipe"
             HAYBARN_UNITTEST="$PWD/.tools/bin/haybarn-unittest"
           fi
@@ -87,6 +86,8 @@ jobs:
 
   metadata:
     name: Metadata quality (vgi-lint)
+    env:
+      FED_FIXTURE_DIR: ${{ github.workspace }}/test/fixtures
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -97,7 +98,7 @@ jobs:
         run: python3 -c 'import tomllib; print("fail_on=" + tomllib.load(open("vgi-lint.toml", "rb")).get("fail_on", "error"))' >> "$GITHUB_OUTPUT"
       - uses: Query-farm/vgi-lint-check@v2
         with:
-          location: ${{ github.workspace }}/bin/vgi-starter-worker
+          location: ${{ github.workspace }}/bin/vgi-philadelphia-fed-worker
           # Set in vgi-lint.toml, so local runs and CI agree.
           fail-on: ${{ steps.lintcfg.outputs.fail_on }}
           # Set to false if your examples need real credentials or network access.
@@ -114,3 +115,13 @@ jobs:
           docker run -d --name smoke -p 8000:8000 worker:ci
           for _ in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/health && exit 0; sleep 1; done
           docker logs smoke; exit 1
+
+  stock-duckdb:
+    name: Stock DuckDB and compiled artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: astral-sh/setup-uv@v6
+      - run: make test-duckdb test-artifact

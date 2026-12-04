@@ -6,3 +6,7 @@ duckdb_unittest_tempdir/
 .vgi-review-cache.json
 .vgi-sim-cache.json
 .DS_Store
+
+# Generated local verification output and Python tool caches.
+validation/
+__pycache__/

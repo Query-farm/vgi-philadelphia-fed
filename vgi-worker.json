@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "catalog": "philadelphia_fed",
+  "worker": ["bin/vgi-philadelphia-fed-worker"],
+  "checks": [
+    {
+      "name": "multiple_batches",
+      "sql": "SELECT count(*), count(DISTINCT source_row), min(source_row), max(source_row) FROM philadelphia_fed.data.records('spf_ngdp', '0ada8dc15e2bad95e15b', 'Fixture')",
+      "rows": [[5000, 5000, 2, 5001]]
+    },
+    {
+      "name": "lossless_source",
+      "sql": "SELECT record_json->>'c0001', record_json->>'c0002', record_json->>'c0004' FROM philadelphia_fed.data.records('spf_ngdp', '0ada8dc15e2bad95e15b', 'Fixture', row_limit := 1)",
+      "rows": [["000000", "9007199254740993", "#N/A"]]
+    },
+    {
+      "name": "provenance",
+      "sql": "SELECT count(DISTINCT source_sha256), bool_and(length(source_sha256)=64), min(retrieved_at)::VARCHAR FROM philadelphia_fed.data.records('spf_ngdp', '0ada8dc15e2bad95e15b', 'Fixture')",
+      "rows": [[1, true, "2026-12-04 12:00:00"]]
+    },
+    {
+      "name": "typed_forecasts",
+      "sql": "SELECT survey_year, survey_quarter, respondent_id, value FROM philadelphia_fed.research.spf_responses('spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP', source_measure := 'NGDP2') WHERE survey_year = 2025 ORDER BY survey_year, survey_quarter, respondent_id",
+      "rows": [[2025, 4, "001", 30000.5], [2025, 4, "002", 30010.0]]
+    }
+  ]
+}

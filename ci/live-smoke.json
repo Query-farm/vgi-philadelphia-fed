@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "catalog": "philadelphia_fed",
+  "worker": [
+    "bin/vgi-philadelphia-fed-worker"
+  ],
+  "checks": [
+    {
+      "sql": "SELECT count(*) > 5000 AND count(value) > 1000 AND min(survey_year) = 1968 FROM philadelphia_fed.research.spf_responses('spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP', source_measure := 'NGDP2')",
+      "rows": [
+        [
+          true
+        ]
+      ]
+    }
+  ]
+}

@@ -1,58 +1,34 @@
-/**
- * Assemble the functions into the catalog DuckDB attaches.
- *
- * To add a function: write it (see `greet.ts` / `sequence.ts` /
- * `fetch_items.ts`), then add it to `FUNCTIONS` below.
- */
-
-import type { CatalogDescriptor, VgiFunction } from "@query-farm/vgi";
-import { API_SECRET_TYPE, fetchItems } from "./fetch_items.ts";
-import { greet, greetWithStyle } from "./greet.ts";
-import { CATALOG_COMMENT, CATALOG_NAME, CATALOG_TAGS, SCHEMA_COMMENT, SCHEMA_TAGS, SOURCE_URL } from "./meta.ts";
-import { sequenceTable } from "./sequence.ts";
-
-export const FUNCTIONS: VgiFunction[] = [greet, greetWithStyle, sequenceTable, fetchItems];
-
-interface Example {
-  description: string;
-  sql: string;
-}
-
-/**
- * Publish each function's examples as `vgi.example_queries` (with descriptions).
- *
- * Overloads share one SQL name, so their examples are merged per name.
- * Returns every example, for the schema-level list.
- */
-function stampExampleQueries(functions: VgiFunction[]): Example[] {
-  const byName = new Map<string, Example[]>();
-  for (const fn of functions) {
-    const bucket = byName.get(fn.meta.name) ?? [];
-    byName.set(fn.meta.name, bucket);
-    for (const ex of fn.meta.examples ?? []) {
-      if (!bucket.some((e) => e.sql === ex.sql)) bucket.push({ description: ex.description, sql: ex.sql });
-    }
-  }
-  for (const fn of functions) {
-    fn.meta.tags = { ...fn.meta.tags, "vgi.example_queries": JSON.stringify(byName.get(fn.meta.name)) };
-  }
-  return [...byName.values()].flat();
-}
-
-const ALL_EXAMPLES = stampExampleQueries(FUNCTIONS);
-
+import type { CatalogDescriptor } from "@query-farm/vgi";
+import { publicationSchema } from "./data/publications.ts";
+import { registry } from "./datasets.ts";
+import { spfResponses } from "./forecasts.ts";
+import { CATALOG_COMMENT, CATALOG_NAME, CATALOG_TAGS, SCHEMA_TAGS, SOURCE_URL } from "./meta.ts";
 export const CATALOG: CatalogDescriptor = {
   name: CATALOG_NAME,
   comment: CATALOG_COMMENT,
-  sourceUrl: SOURCE_URL,
   tags: CATALOG_TAGS,
-  secretTypes: [API_SECRET_TYPE],
+  sourceUrl: SOURCE_URL,
   schemas: [
     {
-      path: ["main"],
-      comment: SCHEMA_COMMENT,
-      functions: FUNCTIONS,
-      tags: { ...SCHEMA_TAGS, "vgi.example_queries": JSON.stringify(ALL_EXAMPLES) },
+      path: ["research"],
+      comment: "Typed Philadelphia Fed forecast responses.",
+      functions: [spfResponses],
+      tags: {
+        ...SCHEMA_TAGS,
+        "vgi.title": "Forecast Responses",
+        "vgi.categories": JSON.stringify([
+          { name: "research", title: "Forecasts", description: "Individual and aggregate forecast responses." },
+        ]),
+        "vgi.example_queries": JSON.stringify(spfResponses.meta.examples ?? []),
+      },
     },
+    publicationSchema(registry, {
+      dataset: "spf_ngdp",
+      sheet: "NGDP",
+      archiveDataset: "tealbook",
+      file: "0ada8dc15e2bad95e15b",
+      archive: "ea82f2413a6b00f243d2",
+      member: "",
+    }),
   ],
 };

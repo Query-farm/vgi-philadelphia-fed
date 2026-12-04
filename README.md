@@ -1,351 +1,97 @@
-<!-- managed-by: vgi-starters (edit upstream in shared/README.md.tmpl, then run tools/render.py) -->
-<p align="center">
-  <a href="https://query.farm">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://query.farm/media-kit/logo/wordmark-dark.svg">
-      <img src="https://query.farm/media-kit/logo/wordmark-light.svg" alt="Query.Farm" width="300">
-    </picture>
-  </a>
-</p>
+# Philadelphia Fed
 
-<h1 align="center">VGI Starter Worker — TypeScript</h1>
+Professional forecasts, real-time vintages, Livingston surveys and Tealbook research files from the Philadelphia Fed. A TypeScript VGI worker for DuckDB, version 0.1.0. It reads public publisher APIs and files directly; no upstream API key is required.
 
-<p align="center">
-  <a href="https://github.com/Query-farm/vgi-starter-typescript/actions/workflows/ci.yml"><img src="https://github.com/Query-farm/vgi-starter-typescript/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
-  <a href="https://github.com/Query-farm/vgi-starter-typescript/releases/latest"><img src="https://img.shields.io/github/v/release/Query-farm/vgi-starter-typescript?sort=semver&color=45632F" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Query-farm/vgi-starter-typescript" alt="License"></a>
-  <a href="https://query.farm/vgi/"><img src="https://query.farm/media-kit/shields/vgi-worker.svg" alt="vgi worker: query.farm" height="20"></a>
-</p>
+## Run locally
 
-<p align="center"><b>vgi-starter-typescript</b> · a <a href="https://query.farm/vgi/">VGI</a> worker for DuckDB, written in TypeScript, by <a href="https://query.farm">Query.Farm</a></p>
+Requires Bun 1.3 and, for checks, uv. From this checkout:
 
-[VGI](https://query.farm/vgi) lets DuckDB call functions that live in a separate
-process: your code, in any language, exposed as ordinary SQL. This worker adds
-three example functions that you rename and replace with your own:
-
-| Function | Kind | Shows you how to |
-|---|---|---|
-| `greet(name)` / `greet(name, style)` | scalar | vectorize over a column, overload, constrain a constant |
-| `sequence_table(count, step := 1)` | table | stream rows in batches, take named arguments |
-| `fetch_items(base_url, page_size := 100)` | table | page through a REST API, retry, read a secret |
-
-<p align="center">
-  <a href="https://query.farm/products/orchard/">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://query.farm/media-kit/products/orchard/orchard-banner-dark.png">
-      <img src="https://query.farm/media-kit/products/orchard/orchard-banner-light.png" alt="Documentation and hosting on Orchard: every function and table with runnable examples; run it yourself or let Query.Farm host it" width="640">
-    </picture>
-  </a>
-</p>
-
-<!-- template-only:start -->
-## Use this template
-
-This repository is a **template**. Click **Use this template** on GitHub, or:
-
-```bash
-gh repo create my-org/weather-worker --template Query-farm/vgi-starter-typescript --private --clone
-cd weather-worker
-make init NAME=weather     # renames catalog, package, binary, env vars; removes this section
-make check                 # lint + tests over every transport + metadata score
+```sh
+bun install --frozen-lockfile
+make check
 ```
 
-Prefer to work with an AI coding agent? `make init` first, then hand it
-[AGENTS.md](AGENTS.md). See [Using with coding agents](#using-with-coding-agents).
-
-Starters exist for [Python](https://github.com/Query-farm/vgi-starter-python),
-[TypeScript](https://github.com/Query-farm/vgi-starter-typescript),
-[Go](https://github.com/Query-farm/vgi-starter-go),
-[Rust](https://github.com/Query-farm/vgi-starter-rust),
-[Java](https://github.com/Query-farm/vgi-starter-java) and
-[C#](https://github.com/Query-farm/vgi-starter-csharp). They are generated from
-[Query-farm/vgi-starters](https://github.com/Query-farm/vgi-starters); send
-changes there.
-<!-- template-only:end -->
-
-## Quick start
-
-**Prerequisites:** [Bun](https://bun.sh) 1.3+ and [uv](https://docs.astral.sh/uv/) (it runs the SQL
-test runner and the metadata checker).
-
-```bash
-make build
-```
-
-Then open DuckDB 2.0 or [Haybarn](https://query.farm/products/haybarn) and attach the
-worker. `LOCATION` is the command DuckDB runs to start it; use an absolute path,
-because a relative one resolves against DuckDB's working directory.
-
-**DuckDB 2.0:**
+With stock DuckDB 2.0.0, install the signed VGI extension and attach the absolute worker path:
 
 ```sql
 SET allow_extension_repositories = 'allowed';
-CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm WITH PREFIX 'https://duckdb-extensions.query.farm';
+CREATE EXTENSION REPOSITORY IF NOT EXISTS query_farm
+WITH PREFIX 'https://duckdb-extensions.query.farm';
 INSTALL vgi FROM query_farm;
 LOAD vgi FROM query_farm;
-ATTACH 'starter' (TYPE vgi, LOCATION '/abs/path/to/vgi-starter-typescript/bin/vgi-starter-worker');
+ATTACH 'philadelphia_fed' (TYPE vgi, LOCATION '/absolute/path/vgi-philadelphia-fed/bin/vgi-philadelphia-fed-worker');
+SELECT dataset_id, title, fred_coverage FROM philadelphia_fed.data.datasets ORDER BY dataset_id;
 ```
 
-**Haybarn 2.0.1 or newer** (`uvx haybarn-cli`; Haybarn 2.0.0 loads an older `vgi` extension that
-can't attach this worker):
+Replace the absolute path with your checkout. `bin/vgi-philadelphia-fed-worker` finds its own source directory. A standalone executable can instead be built with `bun build src/worker.ts --compile --outfile dist/vgi-philadelphia-fed-worker`; use its absolute path in `LOCATION` without Bun installed on the consumer machine. Release archives and hosted endpoints have not been published as part of this local delivery.
+
+## Coverage and typed interfaces
+
+The registry contains 162 variable/family entries across the Survey of Professional Forecasters (SPF), Real-Time Data Set for Macroeconomists (RTDSM), Livingston Survey and released Greenbook/Tealbook files. Discovery is per variable, including individual forecasts, summaries, dispersion and probabilities where the publisher links them.
+
+`research.spf_responses(dataset_id, file_id, sheet_name, source_measure := '')` normalizes YEAR/QUARTER workbooks to long observations. `survey_year` and `survey_quarter` describe the forecast origin. `source_measure` retains the publisher's horizon or probability-bin label; it is not an inferred target date. Respondent IDs remain text, and aggregate files may have no respondent ID. `value_text` preserves the source representation; missing values become NULL only in the typed numeric column. RTDSM vintage columns and released Tealbook forecast dates remain available through the original-cell interface.
 
 ```sql
-INSTALL vgi FROM community;
-LOAD vgi;
-ATTACH 'starter' (TYPE vgi, LOCATION '/abs/path/to/vgi-starter-typescript/bin/vgi-starter-worker');
+SELECT survey_year, count(value) AS available_forecasts, avg(value) AS mean_forecast
+FROM philadelphia_fed.research.spf_responses(
+  'spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP', source_measure := 'NGDP2')
+WHERE survey_year >= 2020
+GROUP BY survey_year ORDER BY survey_year;
 ```
 
-Now call the functions:
+Official sources: [SPF](https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/survey-of-professional-forecasters), [RTDSM](https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/real-time-data-set-for-macroeconomists), [Livingston](https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/livingston-survey), and [Greenbook data](https://www.philadelphiafed.org/surveys-and-data/real-time-data-research/greenbook-data). Cite the dataset and release; inspect its documentation before combining variables, probability bins, horizons or vintages. The current published archive does not prove historical real-time availability of every file.
+
+## Discover and read publications
 
 ```sql
-SELECT starter.main.greet('Ada');                         -- Hi, Ada!
-SELECT starter.main.greet('Ada', 'formal');               -- Good day, Ada.
-SELECT * FROM starter.main.sequence_table(5, step := 2) ORDER BY n;
+SELECT file_id, title, format, file_url FROM philadelphia_fed.data.files('spf_ngdp') ORDER BY title;
+SELECT * FROM philadelphia_fed.data.sheets('spf_ngdp', '0ada8dc15e2bad95e15b');
+SELECT * FROM philadelphia_fed.data.columns('spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP');
+SELECT source_row, record_json, source_sha256
+FROM philadelphia_fed.data.records('spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP', row_limit := 5)
+ORDER BY source_row;
 ```
 
-`fetch_items` pages through a REST API. Try it against the public demo API (25 fixed items):
+File IDs identify canonical source URLs, not content versions. Discover files again when a link disappears. IDs shown above were verified on 2026-12-04. `source_sha256` identifies the bytes actually read. PDF/codebook links are discoverable documentation; PDF extraction is not provided. For ZIP files, call `data.archive_members(dataset_id, file_id)` and pass an exact supported CSV/XLS/XLSX `member` to the reading functions. The New York catalog omits archive inspection because its curated publication examples are direct workbooks.
 
-```sql
-SELECT category, count(*) AS items, round(avg(price), 2) AS avg_price
-FROM starter.main.fetch_items('https://vgi-starter-api.query-farm.services/v1')
-GROUP BY category ORDER BY category;
+Use `data.cells(..., header_row := 0, row_limit := 5)` to inspect title/header/units rows. Then select the correct one-based `header_row` (default 1; 0 means no header). `records` emits positional JSON keys `c0001`, `c0002`, etc.; `columns` maps them to labels without losing duplicate or empty headers. Nonblank cell values remain strings, blank cells are NULL, and source missing codes stay unchanged. Excel serial dates remain serials; `cells` also exposes source formatting. Cached formula values are read without executing formulas. Leading zeros and CSV decimal precision are preserved; numeric Excel cells retain the precision in the source workbook.
+
+`row_offset` counts source rows after the header; `row_limit` defaults to 10,000 and is capped at 250,000. Page explicitly to retrieve more. Generic publication readers do not infer weights, economic units, seasonal adjustment or target dates. Read the dataset notes and source codebooks before joining or aggregating.
+
+## Provenance and operational behavior
+
+Each source read carries its URL, SHA-256, UTC retrieval timestamp and publisher Last-Modified header when supplied. Directory rows describe the index page; observation rows describe the downloaded artifact. Retrieval time is not a vintage, release date or historical availability timestamp. The process-local cache is not an archive; retain source bytes alongside hashes for reproducible analysis. FRED coverage is recorded conservatively: `unverified` means no field-by-field audit, and `not_applicable` applies to observation structures such as respondent microdata.
+
+Only curated HTTPS publisher hosts and discovered files are fetched. Redirects are checked at each hop. Fetches retry network/429/5xx failures, honor Retry-After and have per-attempt and overall deadlines. Downloads are limited to 64 MiB; a 128 MiB cache expires after 15 minutes. ZIP preflight caps expanded bytes at 256 MiB and member count at 10,000. Worksheets/CSVs are bounded by row, column and cell counts. Oversized, malformed, changed or unavailable sources fail explicitly. There is no empty-result or stale-cache fallback.
+
+Arrow output uses resumable 2,048-row batches. The cursor carries content hashes and original provenance so resumed HTTP calls fail if the source changes mid-query instead of mixing versions. This also means long queries may fail when a publisher replaces a live file; retry against a retained version where available. Large sheets can be reparsed between batches; materialize a DuckDB table for repeated analysis.
+
+## Validation and maintenance
+
+```sh
+make check             # Biome, strict TypeScript, unit, all transports, stock DuckDB, metadata
+make test-artifact     # compile and test the copied binary outside this checkout
+make smoke-live        # opt-in live stock-DuckDB assertions; writes validation/live-duckdb.json
+make export-catalog    # lint/verify plus measured protocol for Orchard
+bun scripts/smoke-sources.ts spf_ngdp  # dimensions/hashes only; pass more dataset IDs as needed
 ```
 
-If an older cached extension misbehaves, refresh it with `FORCE INSTALL vgi FROM query_farm;`
-(DuckDB) or `FORCE INSTALL vgi FROM community;` (Haybarn).
+Deterministic checks use synthetic files under `test/fixtures` through `FED_FIXTURE_DIR`; leave that variable unset for real data. Missing fixtures never fall through to the internet. Live checks are separate and may fail after publisher changes; investigate the source before changing expected behavior. The verification manifest is `vgi-worker.json`. Exported catalog metadata is in `validation/catalog.json`. `make lint-ai` is an optional L3 documentation/agent review requiring the Claude CLI; it has not been run for this delivery.
 
-## Using it in a pipeline
+CI covers Linux/Windows SQL transports, static checks, metadata, Docker health and a compiled artifact. Local validation covers macOS arm64; it does not claim that hosted CI, cross-platform binaries or a Docker image have already run. Original starter recipes and their tests remain under `examples/`; sample functions are not in the production catalog.
 
-Worker functions compose with everything else in DuckDB:
+Generated from [Query-farm/vgi-starter-typescript](https://github.com/Query-farm/vgi-starter-typescript) commit `0df9d374915bde9ed9608b9cce1952443a203676` (template 1.4.1). Resolved SDKs: `@query-farm/vgi` 0.52.1 and `@query-farm/vgi-rpc` 0.30.1. Preserve the tested minor constraints and use `make template-diff` for upstream updates. Validation uses Haybarn 2.0.1rc3 (engine 2.0.1, Orchard protocol 3.4) and stock DuckDB 2.0.0 with signed Query Farm VGI. Source metadata and dependencies are independent of publication status.
 
-```sql
--- Materialize an API into a local table.
-CREATE TABLE items AS SELECT * FROM starter.main.fetch_items('https://vgi-starter-api.query-farm.services/v1');
+## HTTP and Orchard handoff
 
--- Join it with local files.
-SELECT i.name, i.price, s.units
-FROM items i JOIN 'sales.parquet' s ON s.item_id = i.id;
+`make run-http` starts the worker on 127.0.0.1:8000. The starter's HTTP authentication, Orchard hosted-mode support and Docker/release workflows are retained. Do not expose an unauthenticated listener publicly. The release workflow gates on CI before building signed archives. No deployment is needed to use the local binary.
 
--- Call a scalar per row of another table.
-SELECT customer, starter.main.greet(customer, 'formal') FROM read_csv('customers.csv');
-```
+Run `make export-catalog` to generate verified metadata for Orchard. Public catalog ingestion requires a published versioned release and a normal harvest of its distributable artifacts. Local verification reports are generated under the Git-ignored `validation/` directory; they can be reproduced with the commands above.
 
-## Project layout
+## License
 
-```
-src/
-  worker.ts        # entry point: serves the catalog over stdio, --unix or --http
-  catalog.ts       # assembles the catalog; add new functions to FUNCTIONS
-  meta.ts          # catalog/schema metadata + helpers (objectTags, column)
-  greet.ts         # scalar example (overloads, const param with choices)
-  sequence.ts      # table function example (named args, streaming state)
-  fetch_items.ts   # REST API table function (pagination, retries, secrets)
-  cli.ts           # flag parsing: stdio / --unix / --http (PORT:<n>, /health)
-  log.ts           # stderr logger
-bin/               # vgi-starter-worker (what DuckDB launches) and run-recipe
-tests/             # bun unit tests (worker subprocess + mock API)
-test/sql/          # sqllogictest files run through DuckDB
-test/mock_api/     # offline mock of the REST API used by tests
-examples/          # recipes: pushdown, caching, catalog tables, aggregates, COPY …
-ci/                # integration harness used by `make test-sql` and CI
-scripts/           # vgi_template.py (init / template-diff)
-vgi-agent-tests.yaml  # private graders for the agent test tasks
-```
-
-## Adding a function
-
-1. Create `src/<name>.ts`. Copy the closest example: `greet.ts` for a scalar,
-   `sequence.ts` for a generator, `fetch_items.ts` for an API.
-2. Declare arguments: `params` + `argDocs` (scalars), or the ordered `parameters`
-   list when a constant needs `choices`/`ge`/`le`. Table functions use `args`,
-   `argDocs` and `argConstraints`; an argument listed in `argDefaults` becomes a
-   named argument (`step := 2`), the others are positional.
-3. Give it `description`, `tags: objectTags(...)` (from `src/meta.ts`) and
-   `examples`.
-4. Add it to `FUNCTIONS` in `src/catalog.ts`.
-
-**Which kind of function?**
-
-| You want to… | Use |
-|---|---|
-| compute one value per input row | a **scalar** function |
-| return a set of rows from arguments (an API, a file, a generator) | a **table** function |
-| transform or aggregate the rows of a query | a **table in-out** function or an **aggregate** |
-| expose a fixed dataset by name (`SELECT * FROM starter.main.t`) | a **catalog table** |
-| write data out to a file or service | `COPY … TO` with a copy function |
-| accept `INSERT` / `UPDATE` / `DELETE` | a catalog table with insert/update/delete functions |
-
-The [examples/](examples/) folder has a recipe for most of these. Writable tables have no
-recipe:
-
-A writable table is a `TableDescriptor` that names a table in-out function per operation in
-`insertFunction`, `updateFunction` and `deleteFunction`, with the richest result each one
-produces in `writeResultModes`. `writeOptions`, `writeResultSchema`, `writeResultBatch` and
-`rowIdField` (all exported by `@query-farm/vgi`) read DuckDB's `write_options` argument and
-build the result. UPDATE and DELETE need the table's scan `function` to emit `rowIdField()` and
-support projection pushdown. Transactions: return `supports_transactions` from the catalog's
-attach and override `transactionBegin` / `transactionCommit` / `transactionRollback`.
-Since VGI protocol 3.3 a table's scan and write functions are table-only: hidden from
-`duckdb_functions()` and not callable from SQL. Set `exposeScan: true` on the table to keep the
-scan callable as an ordinary table function too (write functions never are).
-[`examples/simple-writable-worker.ts`](https://github.com/Query-farm/vgi-typescript/blob/main/examples/simple-writable-worker.ts)
-and `examples/writable-tx-worker.ts` in vgi-typescript are complete workers.
-
-## Secrets and configuration
-
-`fetch_items` shows the recommended pattern. A bearer token comes from a DuckDB secret
-when one exists, and from an environment variable otherwise:
-
-```sql
-CREATE SECRET (TYPE starter_api, TOKEN 'your-token');      -- per session, never logged
-```
-
-```bash
-STARTER_API_TOKEN=your-token make run-http                # for servers and containers
-```
-
-Try it: the demo API's `/v1/auth` endpoint needs the published token `demo-token`.
-
-```sql
-SELECT count(*) FROM starter.main.fetch_items('https://vgi-starter-api.query-farm.services/v1/auth');   -- fails: HTTP 401
-CREATE SECRET (TYPE starter_api, TOKEN 'demo-token');
-SELECT count(*) FROM starter.main.fetch_items('https://vgi-starter-api.query-farm.services/v1/auth');   -- 25
-```
-
-Never bake credentials into the image or the source. If a function can't run without
-real credentials, its examples can't execute in CI either. Set `execute: false` on the
-metadata check for that worker (see `.github/workflows/ci.yml`), and add
-`LINT_ARGS ?= --no-execute` to the Makefile so local runs match.
-
-## Testing
-
-```bash
-make test-unit                 # fast TypeScript unit tests
-make test-sql                  # test/sql/*.test through DuckDB (stdio)
-make test-sql TRANSPORT=http   # …over HTTP (also: launch)
-make check                     # everything CI runs
-```
-
-`test/sql/*.test` files are [sqllogictest](https://duckdb.org/docs/stable/dev/sqllogictest/intro)
-scripts. `ci/run-integration.sh` runs them against your worker and fails on any
-unexpected skip, so a broken transport can't hide behind a green run.
-`fetch_items` is tested against `test/mock_api/server.py` so tests are fast and
-offline.
-
-**Testing against real data:** put live tests in their own `.test` file that starts with
-`require-env STARTER_LIVE`. They run only when that variable is set. Add the skip reason
-to `EXPECTED_SKIP_REASONS` in CI.
-
-## Metadata and the quality score
-
-DuckDB, agents and documentation tools discover your functions through their metadata:
-titles, descriptions, argument docs, examples and keywords.
-[vgi-lint](https://github.com/Query-farm/vgi-lint-check) checks it, and CI runs it on
-every push. Its settings live in `vgi-lint.toml`, which `make lint-explain`,
-`vgi-lint lint`, and CI all read. This template scores 100/100 with no findings.
-
-```bash
-make lint-explain                              # findings, each with its fix
-make lint-explain LINT_ARGS="--format agent"   # the same, grouped for coding agents
-make lint-ai                                   # optional: an agent must solve vgi-agent-tests.yaml
-```
-
-Each report also states an **assurance level**: how much was actually verified.
-
-| Level | Reached when | Here |
-|---|---|---|
-| L1 structural | the static metadata is clean | workers that need real credentials (`execute: false` in CI) |
-| L2 behavioural | the examples also run and return what they claim | **the CI gate** |
-| L3 semantic | an agent solves the worker's own test tasks, and the docs are reviewed | `make lint-ai`, before publishing |
-
-- **How strict.** Your copy fails on warnings (`fail_on = "warning"` in `vgi-lint.toml`).
-  Raise it to `"info"` before you publish the worker for others.
-- **The linter isn't pinned.** It tracks the current quality bar, so a new rule can flag
-  metadata that passed yesterday. Fix it, or waive the finding.
-- **Waivers.** If a finding is genuinely wrong for your worker, waive it in
-  `vgi-lint.toml` with a `kind` and a `reason`.
-- **Existing workers.** If you're adding this gate to a worker that already has
-  findings, record them with `vgi-lint lint --baseline vgi-lint-baseline --update-baseline`
-  and set `baseline` in `vgi-lint.toml`. After that, only new findings fail.
-
-Metadata lives in `src/meta.ts` and the `tags`/`examples` of each function.
-
-## Logging and debugging
-
-stdout carries the Arrow protocol, so **never print to stdout**. Log to stderr instead.
-Use `log` from `src/log.ts` (it writes to stderr); `--debug` or `--log-level debug` turns it up and also enables the SDK's own tracing (`VGI_DEBUG`).
-
-- Under DuckDB (stdio/launch), worker stderr shows up in DuckDB's error messages and
-  terminal.
-- In Docker it goes to `docker logs`.
-- `make debug` runs one query against the worker with debug logging on.
-
-## Deploying
-
-The same binary serves stdio (DuckDB starts it locally) or HTTP (you host it):
-
-```bash
-docker build -t weather-worker .
-docker run -p 8000:8000 -e STARTER_API_TOKEN=... weather-worker   # health: HEAD /health
-```
-
-```sql
-ATTACH 'starter' (TYPE vgi, LOCATION 'https://workers.example.com/starter');
-```
-
-`docker run -i weather-worker stdio` serves stdio instead, for DuckDB on the same host.
-
-The image also runs in Query.Farm Orchard's hosted mode. Orchard starts it with
-`VGI_ORCHARD_HOSTED=1` (plus `VGI_JWT_ISSUER`, `VGI_JWT_AUDIENCE`, `VGI_JWT_JWKS_URI` and
-`VGI_SIGNING_KEY`); the worker then verifies an Orchard Pass on every request and refuses
-stdio. The default command (HTTP on `$PORT`) is what hosted mode runs, and the health check
-uses `HEAD /health`, the one request that needs no Pass.
-
-Put hosted workers behind TLS and authentication. See
-[authentication](https://query.farm/vgi/authentication) for bearer tokens and JWTs, and
-[distributing a worker](https://query.farm/vgi/distributing-a-worker) for packaging.
-Pass secrets with `-e` or your platform's secret manager.
-
-## Releasing
-
-Push a tag like `v0.1.0`. The release workflow compiles the worker with `bun build --compile` into a standalone executable for Linux (x86-64, arm64), macOS (arm64) and Windows (x86-64), and attaches the archives to the GitHub release. Users download one file and point `LOCATION` at it, with no Bun or `node_modules` on the host. Every artifact is signed with cosign and
-carries SLSA build provenance. `ci/check-version.sh` makes sure the tag matches the
-version in `package.json`.
-
-## Using with coding agents
-
-[AGENTS.md](AGENTS.md) is written for AI coding agents (Claude Code reads it via
-`CLAUDE.md`; Codex, Cursor and others read it directly). It covers the commands, the
-recipe for adding a function, the metadata checklist and the sharp edges. A good first
-prompt:
-
-> Read AGENTS.md. Replace `fetch_items` with `forecast(lat DOUBLE, lon DOUBLE)` that calls
-> the Open-Meteo API. Include full metadata, a mock-server test and a `STARTER_LIVE` test.
-> You're done when `make check` passes.
-
-## Keeping up with the template
-
-`make template-diff` shows what changed upstream (CI, docs, examples) since your copy was
-made. Your copy records its template version in `.vgi-starter.json`.
-
-## Documentation
-
-- [Orchard](https://query.farm/products/orchard/): the directory of published VGI workers, with runnable examples and hosting. Once your worker is listed, link its Orchard page here.
-- [What is VGI?](https://query.farm/vgi) · [Getting started](https://query.farm/vgi/getting-started) · [Building a worker](https://query.farm/vgi/building-a-worker)
-- [TypeScript SDK docs](https://query.farm/vgi/docs/typescript/): [scalar tutorial](https://query.farm/vgi/docs/typescript/tutorial/scalar/), [table tutorial](https://query.farm/vgi/docs/typescript/tutorial/table/)
-- [Distributing a worker](https://query.farm/vgi/distributing-a-worker) · [Choosing a language](https://query.farm/vgi/languages) · [llms.txt](https://query.farm/vgi/llms.txt)
-- SDK source: [@query-farm/vgi](https://github.com/Query-farm/vgi-typescript) · RPC layer: [https://vgi-rpc-typescript.query.farm](https://vgi-rpc-typescript.query.farm)
-
-<p align="center">
-  <a href="https://query.farm/vgi/"><img src="https://query.farm/media-kit/products/vgi/vgi-logo.png" alt="VGI: Vector Gateway Interface" width="160"></a>
-</p>
+The worker code is [0BSD](LICENSE). Publisher terms, third-party input licenses and dataset attribution apply separately; consult each row's `terms_url`, `attribution` and notes. This is a Query.Farm integration, not a Federal Reserve endorsement.
 
 ## Support
 
-Open an issue on this repository. For VGI itself, see [query.farm](https://query.farm).
-
-## Authorship & license
-
-The starter template is written by [Query.Farm](https://query.farm) and released under
-the [BSD Zero Clause License](LICENSE) (0BSD). Use it for anything, with no attribution
-required. Replace this section with your own license once the code is yours.
+Report reproducible parsing or schema issues to the project maintainer with the dataset ID, file ID, source hash and query. Avoid attaching respondent records unnecessarily. Support is best-effort; source layouts, availability and published definitions can change.

@@ -1,0 +1,46 @@
+# description: Published data over VGI using synthetic fixtures.
+# group: [philadelphia_fed]
+require vgi
+require-env PHILADELPHIA_FED_WORKER
+
+statement ok
+LOAD json;
+
+statement ok
+ATTACH 'philadelphia_fed' (TYPE vgi, LOCATION '{PHILADELPHIA_FED_WORKER}');
+
+query I
+SELECT count(*) > 0 FROM philadelphia_fed.data.datasets;
+----
+1
+
+query III
+SELECT count(*), min(source_row), max(source_row) FROM philadelphia_fed.data.records('spf_ngdp', '0ada8dc15e2bad95e15b', 'Fixture');
+----
+5000	2	5001
+
+query TTT
+SELECT record_json->>'c0001', record_json->>'c0002', record_json->>'c0004' FROM philadelphia_fed.data.records('spf_ngdp', '0ada8dc15e2bad95e15b', 'Fixture', row_limit := 1);
+----
+000000	9007199254740993	#N/A
+
+query II
+SELECT min(source_row), max(source_row) FROM philadelphia_fed.data.records('spf_ngdp', '0ada8dc15e2bad95e15b', 'Fixture', row_offset := 2047, row_limit := 2);
+----
+2049	2050
+
+statement error
+SELECT * FROM philadelphia_fed.data.files('nonexistent');
+----
+<REGEX>:.*Unknown dataset_id.*
+
+query IITR
+SELECT survey_year, survey_quarter, respondent_id, value FROM philadelphia_fed.research.spf_responses('spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP', source_measure := 'NGDP2') WHERE survey_year = 2025 ORDER BY survey_year, survey_quarter, respondent_id;
+----
+2025	4	001	30000.5
+2025	4	002	30010
+
+query I
+SELECT count(*) FROM philadelphia_fed.research.spf_responses('spf_ngdp', '0ada8dc15e2bad95e15b', 'NGDP', source_measure := 'NGDP1') WHERE value IS NULL AND value_text = '#N/A';
+----
+1

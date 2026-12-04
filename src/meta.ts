@@ -12,16 +12,27 @@
 
 import { field, type VgiDataType, type VgiField } from "@query-farm/vgi";
 
-export const CATALOG_NAME = "starter";
+export const CATALOG_NAME = "philadelphia_fed";
 export const VERSION = "0.1.0";
 
-export const SOURCE_URL = "https://github.com/Query-farm/vgi-starter-typescript";
+export const SOURCE_URL = "https://github.com/Query-farm/vgi-philadelphia-fed";
 
 /**
  * Categories group functions in docs and agent tools. Every object's
  * `vgi.category` must name one of these.
  */
 export const SCHEMA_CATEGORIES = [
+  {
+    name: "markets",
+    title: "Market operations",
+    description: "Securities holdings, primary dealers and monetary policy operations.",
+  },
+  {
+    name: "research",
+    title: "Economic research",
+    description: "Published Federal Reserve survey and research datasets.",
+  },
+  { name: "discovery", title: "Dataset discovery", description: "Sources, access conditions and FRED coverage." },
   { name: "text", title: "Text", description: "Functions that build or transform strings." },
   { name: "generators", title: "Generators", description: "Table functions that generate rows." },
   { name: "api", title: "REST APIs", description: "Table functions that read from HTTP APIs." },
@@ -62,76 +73,52 @@ export function column(name: string, type: VgiDataType, comment: string, nullabl
 }
 
 export const CATALOG_DOC_LLM =
-  "An example VGI worker generated from the Query.Farm starter template. It shows the three shapes " +
-  "most workers need: a vectorized scalar function with an overload, a deterministic table " +
-  "function with a named default argument, and a table function that pages through a REST API with " +
-  "retries and an optional bearer token taken from a DuckDB secret or an environment variable. " +
-  "Replace them with your own functions; keep the metadata complete so agents can discover and " +
-  "call them.";
-
+  "Professional forecasts, real-time vintages, Livingston surveys and Tealbook research files from the Philadelphia Fed. Use this catalog when research requires original publication layouts, cross-sections, respondent records or native vintage labels. Source cells retain original identifiers and missing codes. File provenance distinguishes retrieval time from publication dates. No upstream API key is required. Source terms apply separately from the software license.";
 export const CATALOG_DOC_MD =
-  "# VGI starter worker\n\n" +
-  "**An example [VGI](https://query.farm/vgi) worker that brings custom functions into DuckDB " +
-  "SQL.** It was generated from the Query.Farm starter template and is meant to be renamed and " +
-  "rewritten: every function here demonstrates one pattern you will reuse, from vectorized scalars " +
-  "and streaming table functions to a REST API reader that retries politely and reads a bearer " +
-  "token from a DuckDB secret or the environment.\n\n" +
-  "The worker speaks [Apache Arrow](https://arrow.apache.org/) to [DuckDB](https://duckdb.org/) " +
-  "over stdin/stdout, a Unix socket, or HTTP, so the same code runs as a local subprocess or a " +
-  "hosted service. See the " +
-  "[VGI documentation](https://query.farm/vgi/docs/) to learn more.";
-
-// The catalog comment is the one-line description directories show: one plain
-// paragraph, no Markdown, no function list. The long overview is CATALOG_DOC_MD.
+  CATALOG_DOC_LLM +
+  "\n\nThe process-local source cache is bounded and expires after 15 minutes. Failed downloads raise errors. Source cells are returned as strings; no formulas, weights or economic transformations are applied automatically. Inspect source notes and codebooks before analysis.\n\n[Publisher documentation](https://www.philadelphiafed.org/surveys-and-data/ngdp).";
 export const CATALOG_COMMENT =
-  "An example VGI worker from the Query.Farm starter template that adds a greeting scalar, a " +
-  "sequence generator and a paginated REST API reader to DuckDB SQL. Rename it and replace them " +
-  "with your own functions.";
-
-export const SCHEMA_COMMENT =
-  "The starter template's example functions, one per common worker pattern: a scalar, a table " +
-  "function and a REST API reader.";
-
-export const SCHEMA_DOC_LLM =
-  "The `main` schema holds the starter template's example functions, one per common worker " +
-  "pattern. `greet(name)` and `greet(name, style)` are vectorized scalars: use them inside a " +
-  "projection or predicate, one result per row; `style` is a constant that must be 'casual' or " +
-  "'formal'. `sequence_table(count, step := 1)` is a deterministic table function that returns " +
-  "`count` rows of `(n, squared)`; use it for demos, tests, and as a template for generators. " +
-  "`fetch_items(base_url, page_size := 100)` reads every item from a paginated JSON REST API as " +
-  "`(id, name, category, price)` rows, streaming one page per batch, retrying rate-limited " +
-  "requests, and authenticating with a `starter_api` DuckDB secret or the `STARTER_API_TOKEN` " +
-  "environment variable. Scalars cannot take named arguments; table functions can.";
-
-export const SCHEMA_DOC_MD =
-  "## main\n\n" +
-  "The starter template's example functions, one per common worker pattern.\n\n" +
-  "- **Scalars** answer one question per row and slot into a projection or predicate.\n" +
-  "- **Table functions** return sets of rows, streamed to DuckDB in Arrow batches.\n" +
-  "- **REST readers** page through an HTTP API and authenticate with a DuckDB secret.";
-
+  "Professional forecasts, real-time vintages, Livingston surveys and Tealbook research files from the Philadelphia Fed.";
+export const SCHEMA_COMMENT = CATALOG_COMMENT;
 export const AGENT_TEST_TASKS = [
-  { name: "formal_greeting", prompt: "Using the starter worker, greet the name 'Grace' formally." },
   {
-    name: "sum_of_squares",
+    name: "individual_forecasts",
     prompt:
-      "Using the starter worker, what is the sum of the squared column for the first 10 rows " +
-      "of the sequence with the default step?",
+      "Read individual nominal-GDP forecasts with source measure NGDP2 for surveys conducted in 2025, retaining respondent IDs.",
+  },
+
+  {
+    name: "datasets",
+    prompt: "List available datasets and their revision policies.",
   },
   {
-    name: "stepped_sequence",
-    prompt: "List the n values of a 4-row sequence that steps by 5, in ascending order.",
+    name: "files",
+    prompt: "Find published files for spf_ngdp.",
   },
   {
-    name: "items_per_category",
-    prompt:
-      "The items API is running at https://vgi-starter-api.query-farm.services/v1. How many items does it have in each category?",
+    name: "sheets",
+    prompt: "Inspect the worksheets in the example data file.",
+  },
+  {
+    name: "columns",
+    prompt: "Inspect the source column labels in the example sheet.",
+  },
+  {
+    name: "records",
+    prompt: "Preview five unmodified records from the example sheet.",
+  },
+  {
+    name: "cells",
+    prompt: "Inspect the first five source rows including title and header cells.",
+  },
+  {
+    name: "archives",
+    prompt: "List the members of the example public historical archive.",
   },
 ];
-
 export const CATALOG_TAGS: Record<string, string> = {
-  "vgi.title": "VGI Starter Worker",
-  "vgi.subtitle": "Example DuckDB functions to rename and replace: a scalar, a table function and a REST API reader.",
+  "vgi.title": "Philadelphia Forecasts",
+  "vgi.subtitle": "Forecast surveys and real-time macroeconomic vintages.",
   "vgi.doc_llm": CATALOG_DOC_LLM,
   "vgi.doc_md": CATALOG_DOC_MD,
   "vgi.source_url": SOURCE_URL,
@@ -139,18 +126,16 @@ export const CATALOG_TAGS: Record<string, string> = {
   "vgi.license": "0BSD",
   "vgi.author": "Query.Farm",
   "vgi.copyright": "Copyright 2026 Query.Farm LLC",
-  "vgi.keywords": keywordsArray("vgi, duckdb, starter template, example worker, rest api, table function"),
+  "vgi.keywords": keywordsArray("Federal Reserve, economics, research, public data, vintages, DuckDB"),
   "vgi.support_contact": `${SOURCE_URL}/issues`,
   "vgi.support_policy_url": `${SOURCE_URL}#support`,
-  // Public analyst tasks for `vgi-lint simulate`; private graders live in vgi-agent-tests.yaml.
   "vgi.agent_test_tasks": JSON.stringify(AGENT_TEST_TASKS),
 };
-
 export const SCHEMA_TAGS: Record<string, string> = {
-  "vgi.title": "Starter Functions",
-  domain: "examples",
-  "vgi.keywords": keywordsArray("greeting, sequence, generator, rest api, pagination"),
-  "vgi.doc_llm": SCHEMA_DOC_LLM,
-  "vgi.doc_md": SCHEMA_DOC_MD,
+  "vgi.title": "Published Data",
+  domain: "economics",
+  "vgi.keywords": CATALOG_TAGS["vgi.keywords"] ?? "[]",
+  "vgi.doc_llm": CATALOG_DOC_LLM,
+  "vgi.doc_md": CATALOG_DOC_MD,
   "vgi.categories": JSON.stringify(SCHEMA_CATEGORIES),
 };

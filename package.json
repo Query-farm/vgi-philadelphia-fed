@@ -2,7 +2,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A VGI worker for DuckDB, generated from the Query.Farm VGI starter template.",
+  "description": "Professional forecasts, real-time vintages, Livingston surveys and Tealbook research files from the Philadelphia Fed.",
   "license": "0BSD",
   "scripts": {
     "typecheck": "tsc --noEmit",
@@ -11,7 +11,10 @@
   "dependencies": {
     "@query-farm/apache-arrow": "^21.1.1",
     "@query-farm/vgi": "~0.52.0",
-    "@query-farm/vgi-rpc": "^0.30.0"
+    "@query-farm/vgi-rpc": "^0.30.0",
+    "cheerio": "1.1.2",
+    "fflate": "0.8.2",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.6",

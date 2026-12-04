@@ -21,14 +21,14 @@ test("sequence: columns for a window of rows", () => {
 });
 
 test("fetch_items: token comes from the secret, then the environment", () => {
-  const saved = process.env.STARTER_API_TOKEN;
-  process.env.STARTER_API_TOKEN = "from-env";
+  const saved = process.env.PHILADELPHIA_FED_API_TOKEN;
+  process.env.PHILADELPHIA_FED_API_TOKEN = "from-env";
   try {
-    expect(resolveToken({ my_secret: { type: "starter_api", token: "from-secret" } })).toBe("from-secret");
+    expect(resolveToken({ my_secret: { type: "philadelphia_fed_api", token: "from-secret" } })).toBe("from-secret");
     expect(resolveToken({})).toBe("from-env");
   } finally {
-    if (saved === undefined) delete process.env.STARTER_API_TOKEN;
-    else process.env.STARTER_API_TOKEN = saved;
+    if (saved === undefined) delete process.env.PHILADELPHIA_FED_API_TOKEN;
+    else process.env.PHILADELPHIA_FED_API_TOKEN = saved;
   }
 });
 
@@ -44,7 +44,9 @@ describe("against the worker and the mock API", () => {
 
   beforeAll(async () => {
     // A client that launches the worker as a subprocess, the way DuckDB does.
-    client = new VgiClient(subprocessConnect([process.execPath, "run", join(ROOT, "src", "worker.ts")]));
+    client = new VgiClient(
+      subprocessConnect([process.execPath, "run", join(ROOT, "examples", "starter_samples", "worker.ts")]),
+    );
     // The mock API prints PORT:<n> once it is listening.
     mock = Bun.spawn([process.env.PYTHON ?? "python3", join(ROOT, "test", "mock_api", "server.py")], {
       stdout: "pipe",

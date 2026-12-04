@@ -4,26 +4,19 @@
 HAYBARN_VERSION ?= 2.0.1rc3
 # vgi-lint is deliberately not pinned: the gate tracks the current quality bar.
 VGI_LINT        := uvx --prerelease=allow --from 'vgi-lint-check>=2,<3' vgi-lint lint
+FIXTURE_DIR     ?= $(CURDIR)/test/fixtures
 LINT_ARGS       ?=
-WORKER          := $(CURDIR)/bin/vgi-starter-worker
+WORKER          := $(CURDIR)/bin/vgi-philadelphia-fed-worker
 TOOLS           := $(CURDIR)/.tools
 HAYBARN_UNITTEST := $(TOOLS)/bin/haybarn-unittest
 TRANSPORT       ?= stdio
 
 .DEFAULT_GOAL := help
 .PHONY: help build test test-unit test-sql test-sql-all lint lint-explain lint-ai fmt check run run-http debug tools template-diff clean
-# template-only:start
-.PHONY: init
-# template-only:end
 
 help: ## List the targets
 	@awk 'BEGIN{FS=":.*## "} /^[a-zA-Z_-]+:.*## /{printf "  %-14s %s\n",$$1,$$2}' $(MAKEFILE_LIST)
 
-# template-only:start
-init: ## Rename this template: make init NAME=weather
-	@test -n "$(NAME)" || { echo "usage: make init NAME=<snake_case_name>"; exit 2; }
-	uv run --no-project python scripts/vgi_template.py init $(NAME)
-# template-only:end
 
 build: ## Install the worker's dependencies into node_modules
 	bun install --frozen-lockfile
@@ -52,12 +45,12 @@ test-sql-all: ## SQL tests over every transport
 test: test-unit test-sql ## Unit + SQL tests
 
 lint-explain: build ## Metadata quality report (vgi-lint, settings in vgi-lint.toml). LINT_ARGS="--format agent" for agents
-	$(VGI_LINT) "$(WORKER)" $(LINT_ARGS)
+	FED_FIXTURE_DIR="$(FIXTURE_DIR)" $(VGI_LINT) "$(WORKER)" $(LINT_ARGS)
 
 lint-ai: ## Opt-in L3 check: an agent runs vgi-agent-tests.yaml and docs are reviewed (needs the claude CLI)
 	@$(MAKE) --no-print-directory lint-explain LINT_ARGS="--ai $(LINT_ARGS)"
 
-check: lint test-unit test-sql-all lint-explain ## Everything CI runs. Done = this passes.
+check: lint test-unit test-sql-all test-duckdb lint-explain ## Everything CI runs. Done = this passes.
 
 run: build ## Serve over stdio (what DuckDB launches)
 	$(WORKER)
@@ -66,7 +59,7 @@ run-http: build ## Serve over HTTP on port 8000
 	$(WORKER) --http --host 127.0.0.1 --port 8000
 
 debug: build tools ## Run one query against the worker with debug logging on stderr
-	@printf "LOAD vgi;\nATTACH 'starter' (TYPE vgi, LOCATION '$(WORKER) --debug');\nSELECT starter.main.greet('debug');\n" \
+	@printf "LOAD vgi;\nATTACH 'philadelphia_fed' (TYPE vgi, LOCATION '$(WORKER) --debug');\nSELECT dataset_id FROM philadelphia_fed.data.datasets;\n" \
 	  | uvx --from haybarn-cli==$(HAYBARN_VERSION) haybarn -no-agent
 
 template-diff: ## Show upstream template changes since this project was created
@@ -74,3 +67,18 @@ template-diff: ## Show upstream template changes since this project was created
 
 clean: ## Remove build outputs and tool caches
 	rm -rf node_modules .tools dist
+
+.PHONY: test-duckdb test-artifact
+
+.PHONY: smoke-live export-catalog
+smoke-live: build ## Opt-in stock DuckDB assertions against public live data
+	uv run --no-project --with duckdb==2.0.0 python ci/verify-live.py
+
+export-catalog: build ## Export verified metadata with measured Orchard runtime compatibility
+	uv run --no-project --prerelease=allow --with 'vgi-lint-check>=2,<3' --with haybarn==2.0.1rc3 python ci/export-catalog.py
+
+test-duckdb: build ## Stock DuckDB 2.0.0 with the signed Query Farm extension
+	FED_FIXTURE_DIR="$(CURDIR)/test/fixtures" uv run --no-project --with duckdb==2.0.0 python ci/verify_worker.py --project .
+
+test-artifact: build ## Compile, install in a temporary directory, and run stock DuckDB assertions
+	uv run --no-project --with duckdb==2.0.0 python ci/verify-artifact.py
