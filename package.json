@@ -13,11 +13,11 @@
     "@query-farm/vgi": "~0.52.4",
     "@query-farm/vgi-rpc": "^0.30.3",
     "cheerio": "1.2.0",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
+    "@biomejs/biome": "^2.6.10",
     "@types/bun": "^1.4.5",
     "typescript": "^7.0.2"
   }
